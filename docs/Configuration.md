@@ -30,7 +30,15 @@ remote = "origin"               # default: origin
 tag_prefix = "v"                # default: v; may be empty
 github_repo = "owner/example"   # required by --github-release
 source_branch = "main"          # optional branch merged into branch
+prerelease_style = "semver"     # default: semver; or pep440
 ```
+
+`prerelease_style` controls how pre-release tags are spelled. With the default
+`semver`, tags look like `v1.2.3-alpha.1` and `v1.2.3-rc.1`. With `pep440`, they
+look like `v1.2.3a1` and `v1.2.3rc1`. Either spelling is accepted as input, and
+Gearu refuses to create a tag when the same version is already tagged with the
+other spelling. Cargo and npm manifests always receive the SemVer form and
+Python metadata always receives the PEP 440 form.
 
 `source_branch` supports repositories that maintain a separate release branch.
 Run Gearu while the configured `branch` is checked out. The source branch is
@@ -62,9 +70,10 @@ These template fields are available in commands, dependency tags, commit
 messages, and GitHub release notes:
 
 - `{name}`: configured project name
-- `{version}`: release version such as `1.2.3-rc.1`
-- `{python_version}`: Python-normalized version such as `1.2.3rc1`
-- `{tag}`: full Git tag such as `v1.2.3-rc.1`
+- `{version}`: release version as spelled in the tag, such as `1.2.3-alpha.1`
+- `{python_version}`: Python-normalized version such as `1.2.3a1`
+- `{semver_version}`: SemVer version such as `1.2.3-alpha.1`
+- `{tag}`: full Git tag such as `v1.2.3-alpha.1`
 - `{repo}`: absolute repository path
 
 Use doubled braces, `{{` and `}}`, when a literal brace is needed.
@@ -90,8 +99,8 @@ version = "scm"
 ```
 
 SCM mode requires `version` in `project.dynamic` and does not edit the
-manifest. Release candidates use the Python form `1.2.3rc1` for static
-versions.
+manifest. Pre-releases use the Python form, such as `1.2.3a1` or `1.2.3rc1`,
+for static versions.
 
 ## Rust
 

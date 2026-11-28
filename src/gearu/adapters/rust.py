@@ -46,10 +46,13 @@ class RustAdapter(Adapter):
             current = toml_value(self.root / manifest.path, self._key(manifest))
             if not isinstance(current, str):
                 raise GearuError(f"{manifest.path} version is not a string")
-            if current != version.text:
+            if current != version.semver_text:
                 changes.append(
                     FileChange(
-                        manifest.path, current, version.text, "Cargo package version"
+                        manifest.path,
+                        current,
+                        version.semver_text,
+                        "Cargo package version",
                     )
                 )
         return tuple(changes)
@@ -58,7 +61,7 @@ class RustAdapter(Adapter):
         changed: set[Path] = set()
         for manifest in self.config.manifests:
             if replace_toml_string(
-                self.root / manifest.path, self._key(manifest), version.text
+                self.root / manifest.path, self._key(manifest), version.semver_text
             ):
                 changed.add(manifest.path)
         return changed
@@ -66,9 +69,9 @@ class RustAdapter(Adapter):
     def validate(self, version: ReleaseVersion) -> None:
         for manifest in self.config.manifests:
             current = toml_value(self.root / manifest.path, self._key(manifest))
-            if current != version.text:
+            if current != version.semver_text:
                 raise GearuError(
-                    f"{manifest.path} version is {current!r}, expected {version.text!r}"
+                    f"{manifest.path} version is {current!r}, expected {version.semver_text!r}"
                 )
 
     def managed_files(self) -> set[Path]:

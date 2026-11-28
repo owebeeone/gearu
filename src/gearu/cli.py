@@ -12,15 +12,17 @@ from .config import load_config
 from .errors import GearuError
 from .models import ReleasePlan
 from .release import ReleaseManager, ReleaseOptions
+from .version import BUMP_LEVELS, PRERELEASE_KINDS
 
+_SELECTION_USAGE = "([--bump {major,minor,patch,final}] [--pre {alpha,rc}] | version)"
 _PLAN_USAGE = (
     "%(prog)s [-h] [--repo REPO] [--dependency-tag NAME=TAG]\n"
-    "                  (--bump {major,minor,patch} | version)"
+    f"                  {_SELECTION_USAGE}"
 )
 _RELEASE_USAGE = (
     "%(prog)s [-h] [--repo REPO] [--dependency-tag NAME=TAG] [--push]\n"
     "                     [--github-release]\n"
-    "                     (--bump {major,minor,patch} | version)"
+    f"                     {_SELECTION_USAGE}"
 )
 
 
@@ -39,17 +41,28 @@ def _add_repo_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_release_arguments(parser: argparse.ArgumentParser) -> None:
-    selection = parser.add_mutually_exclusive_group(required=True)
-    selection.add_argument(
+    parser.add_argument(
         "version",
         nargs="?",
-        help="explicit release version, e.g. 1.2.3 or v1.2.3",
+        help="explicit release version, e.g. 1.2.3, v1.2.3, or 1.2.3-alpha.1",
     )
-    selection.add_argument(
+    parser.add_argument(
         "--bump",
-        choices=("major", "minor", "patch"),
-        help="select the next version from configured versions and release tags",
+        choices=BUMP_LEVELS,
+        help=(
+            "select the next version from configured versions and release tags; "
+            "final releases the highest pre-release"
+        ),
     )
+    parser.add_argument(
+        "--pre",
+        choices=PRERELEASE_KINDS,
+        help=(
+            "select a pre-release: with --bump, start a new pre-release line; "
+            "alone, continue the highest pre-release"
+        ),
+    )
+    parser.set_defaults(selection_parser=parser)
     _add_repo_argument(parser)
     parser.add_argument(
         "--dependency-tag",
@@ -96,8 +109,9 @@ def _print_plan(plan: ReleasePlan) -> None:
     print(f"Project: {plan.name}")
     print(f"Release: {plan.version} ({plan.tag})")
     print(f"Branch:  {plan.branch} at {plan.base_sha}")
-    if plan.bump is not None and plan.bump_base is not None:
-        print(f"Bump:    {plan.bump} from {plan.bump_base}")
+    if plan.bump_base is not None:
+        selection = " ".join(part for part in (plan.bump, plan.pre) if part)
+        print(f"Bump:    {selection} from {plan.bump_base}")
     if plan.source_branch is not None and plan.source_sha is not None:
         print(f"Merge:   {plan.source_branch} at {plan.source_sha}")
     if plan.already_tagged:
@@ -178,6 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command is None:
         parser.print_help()
         return 0
+    if args.command in ("plan", "release"):
+        has_bump = args.bump is not None or args.pre is not None
+        if (args.version is None) != has_bump:
+            args.selection_parser.error(
+                "provide exactly one of VERSION or --bump/--pre"
+            )
     try:
         if args.command == "init":
             root = _git_repository_root(args.repo)
@@ -204,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
                 manager.plan(
                     args.version,
                     bump=args.bump,
+                    pre=args.pre,
                     dependency_tags=dependency_tags,
                 )
             )
@@ -216,6 +237,7 @@ def main(argv: list[str] | None = None) -> int:
                 dependency_tags=dependency_tags,
             ),
             bump=args.bump,
+            pre=args.pre,
         )
         print(f"gearu: {outcome.tag} -> {outcome.target_sha[:12]}")
         if not args.push:

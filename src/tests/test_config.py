@@ -161,3 +161,39 @@ checks = [["cargo", "test"]]
 
     with pytest.raises(GearuError, match="requires rust.lockfile"):
         load_config(tmp_path)
+
+
+def _write_style_config(root: Path, style_line: str) -> None:
+    (root / "gearu.toml").write_text(
+        f"""
+[project]
+name = "styled"
+{style_line}
+
+[python]
+version = "scm"
+
+[release]
+checks = [["python", "-c", "print('{{semver_version}}')"]]
+""".lstrip(),
+        encoding="utf-8",
+    )
+
+
+def test_prerelease_style_defaults_to_semver(tmp_path: Path) -> None:
+    _write_style_config(tmp_path, "")
+
+    assert load_config(tmp_path).project.prerelease_style == "semver"
+
+
+def test_prerelease_style_accepts_pep440(tmp_path: Path) -> None:
+    _write_style_config(tmp_path, 'prerelease_style = "pep440"')
+
+    assert load_config(tmp_path).project.prerelease_style == "pep440"
+
+
+def test_prerelease_style_rejects_unknown_values(tmp_path: Path) -> None:
+    _write_style_config(tmp_path, 'prerelease_style = "calver"')
+
+    with pytest.raises(GearuError, match="prerelease_style"):
+        load_config(tmp_path)

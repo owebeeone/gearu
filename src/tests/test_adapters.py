@@ -54,3 +54,28 @@ def test_npm_adapter_updates_only_top_level_version(tmp_path: Path) -> None:
     data = json.loads(manifest.read_text())
     assert data["version"] == "1.2.3"
     assert data["config"]["version"] == "keep"
+
+
+def test_rust_and_npm_adapters_write_semver_prereleases(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\nversion = "1.0.0"\n', encoding="utf-8"
+    )
+    (tmp_path / "package.json").write_text(
+        '{\n  "name": "demo",\n  "version": "1.0.0"\n}\n', encoding="utf-8"
+    )
+    version = ReleaseVersion.parse("1.2.3a1", tag_prefix="v", style="pep440")
+    rust = RustAdapter(
+        tmp_path, RustConfig(manifests=(RustManifestConfig(Path("Cargo.toml")),))
+    )
+    npm = NpmAdapter(tmp_path, NpmConfig())
+
+    rust.apply(version)
+    npm.apply(version)
+    rust.validate(version)
+    npm.validate(version)
+
+    cargo = tomllib.loads((tmp_path / "Cargo.toml").read_text())
+    assert cargo["package"]["version"] == "1.2.3-alpha.1"
+    assert json.loads((tmp_path / "package.json").read_text())["version"] == (
+        "1.2.3-alpha.1"
+    )

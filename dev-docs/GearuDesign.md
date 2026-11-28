@@ -31,6 +31,15 @@ release tags. It reads the remote refs directly rather than fetching them into
 the local repository. Source-branch projects derive configured versions from
 the merged candidate.
 
+Versions are modelled as `MAJOR.MINOR.PATCH` plus an optional numbered
+pre-release (`alpha` or `rc`). Both SemVer (`1.2.3-alpha.1`) and PEP 440
+(`1.2.3a1`) spellings parse to the same version and are ordered by SemVer
+precedence. `project.prerelease_style` only chooses the tag spelling; each
+adapter writes the spelling its ecosystem requires. `--pre KIND` combined with
+`--bump LEVEL` starts a pre-release line, `--pre KIND` alone continues the
+highest pre-release, and `--bump final` releases it. A plain level bump refuses
+to skip an unreleased pre-release.
+
 `release` executes that plan in a temporary detached worktree. A failed
 candidate is removed without changing the user's checkout. The verified commit
 is fast-forwarded into the configured local branch only after candidate and

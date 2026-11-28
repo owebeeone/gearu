@@ -49,7 +49,9 @@ def test_release_help_shows_required_version_selection(
         main([command, "--help"])
 
     assert outcome.value.code == 0
-    assert "(--bump {major,minor,patch} | version)" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "--bump {major,minor,patch,final}" in output
+    assert "--pre {alpha,rc}" in output
 
 
 def test_dependency_tag_overrides_are_explicit() -> None:
@@ -84,6 +86,7 @@ def test_init_bootstraps_git_repository_without_config(
         ["plan", "1.2.3", "--bump", "minor"],
         ["release"],
         ["release", "1.2.3", "--bump", "patch"],
+        ["plan", "1.2.3", "--pre", "alpha"],
     ],
 )
 def test_release_commands_require_exactly_one_version_selection(

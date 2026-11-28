@@ -27,7 +27,12 @@ from .models import (
     ReleasePlan,
 )
 from .process import Runner
-from .version import BumpLevel, ReleaseVersion, select_bumped_version
+from .version import (
+    BumpLevel,
+    PrereleaseKind,
+    ReleaseVersion,
+    select_bumped_version,
+)
 
 __all__ = ["ReleaseManager", "ReleaseOptions", "ReleaseOutcome", "ReleasePlan"]
 
@@ -47,19 +52,23 @@ class ReleaseManager:
         self.git = GitRepository(self.root, self.runner)
 
     def _version(self, value: str) -> ReleaseVersion:
-        return ReleaseVersion.parse(value, tag_prefix=self.config.project.tag_prefix)
+        return ReleaseVersion.parse(
+            value,
+            tag_prefix=self.config.project.tag_prefix,
+            style=self.config.project.prerelease_style,  # type: ignore[arg-type]
+        )
 
     def _select_version(
         self,
         value: str | None,
         bump: BumpLevel | None,
+        pre: PrereleaseKind | None = None,
     ) -> tuple[ReleaseVersion, str | None]:
-        if (value is None) == (bump is None):
-            raise GearuError("provide exactly one of VERSION or --bump")
+        if (value is None) == (bump is None and pre is None):
+            raise GearuError("provide exactly one of VERSION or --bump/--pre")
         if value is not None:
             return self._version(value), None
 
-        assert bump is not None
         if self.config.project.source_branch is not None:
             source_sha = self.git.branch_commit(self.config.project.source_branch)
             with self._candidate(
@@ -79,26 +88,46 @@ class ReleaseManager:
                 for adapter in build_adapters(self.root, self.config)
                 for current in adapter.current_versions()
             )
-        tags = tuple(
+        selection = select_bumped_version(
+            bump=bump,
+            pre=pre,
+            tag_prefix=self.config.project.tag_prefix,
+            tags=self._all_tags(),
+            configured_versions=configured_versions,
+            style=self.config.project.prerelease_style,  # type: ignore[arg-type]
+        )
+        return selection.version, selection.base_version
+
+    def _all_tags(self) -> tuple[str, ...]:
+        return tuple(
             sorted(
                 set(self.git.local_tags()).union(
                     self.git.remote_tags(self.config.project.remote)
                 )
             )
         )
-        selection = select_bumped_version(
-            bump=bump,
-            tag_prefix=self.config.project.tag_prefix,
-            tags=tags,
-            configured_versions=configured_versions,
-        )
-        return selection.version, selection.base_version
+
+    def _check_equivalent_tags(self, version: ReleaseVersion) -> None:
+        prefix = self.config.project.tag_prefix
+        for tag in self._all_tags():
+            if tag == version.tag or (prefix and not tag.startswith(prefix)):
+                continue
+            try:
+                existing = ReleaseVersion.parse(tag, tag_prefix=prefix)
+            except GearuError:
+                continue
+            if existing.sort_key == version.sort_key:
+                raise GearuError(
+                    f"tag {tag} already releases {version.semver_text}; "
+                    f"refusing to create equivalent tag {version.tag}"
+                )
 
     def _values(self, version: ReleaseVersion) -> dict[str, str]:
         return {
             "name": self.config.project.name,
             "version": version.text,
             "python_version": version.python_text,
+            "semver_version": version.semver_text,
             "tag": version.tag,
             "repo": str(self.root),
         }
@@ -268,10 +297,12 @@ class ReleaseManager:
         value: str | None = None,
         *,
         bump: BumpLevel | None = None,
+        pre: PrereleaseKind | None = None,
         dependency_tags: dict[str, str] | None = None,
     ) -> ReleasePlan:
-        version, bump_base = self._select_version(value, bump)
+        version, bump_base = self._select_version(value, bump, pre)
         base_sha, already_tagged, source_sha = self._check_repository_state(version)
+        self._check_equivalent_tags(version)
         if source_sha is not None:
             with self._candidate(base_sha, version.tag, source_sha) as candidate:
                 candidate_config = load_config(candidate)
@@ -320,6 +351,7 @@ class ReleaseManager:
             source_sha=source_sha,
             bump=bump,
             bump_base=bump_base,
+            pre=pre,
         )
 
     @contextmanager
@@ -435,6 +467,7 @@ class ReleaseManager:
         options: ReleaseOptions | None = None,
         *,
         bump: BumpLevel | None = None,
+        pre: PrereleaseKind | None = None,
     ) -> ReleaseOutcome:
         options = options or ReleaseOptions()
         if options.github_release and not options.push:
@@ -442,6 +475,7 @@ class ReleaseManager:
         plan = self.plan(
             value,
             bump=bump,
+            pre=pre,
             dependency_tags=options.dependency_tags,
         )
         version = self._version(plan.version)
@@ -486,7 +520,7 @@ class ReleaseManager:
                 repository=repository,
                 tag=version.tag,
                 notes=notes,
-                prerelease="-rc." in version.text,
+                prerelease=version.is_prerelease,
             )
 
         return ReleaseOutcome(

@@ -30,6 +30,7 @@ class ProjectConfig:
     tag_prefix: str = "v"
     github_repo: str | None = None
     source_branch: str | None = None
+    prerelease_style: str = "semver"
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ class ReleasePlan:
     source_sha: str | None = None
     bump: str | None = None
     bump_base: str | None = None
+    pre: str | None = None
 
 
 @dataclass(frozen=True)

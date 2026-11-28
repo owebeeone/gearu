@@ -19,8 +19,11 @@ from .models import (
     RustConfig,
     RustManifestConfig,
 )
+from .version import PRERELEASE_STYLES
 
-_TEMPLATE_FIELDS = frozenset({"name", "version", "python_version", "tag", "repo"})
+_TEMPLATE_FIELDS = frozenset(
+    {"name", "version", "python_version", "semver_version", "tag", "repo"}
+)
 
 
 def _string(value: object, *, field: str, allow_empty: bool = False) -> str:
@@ -304,7 +307,15 @@ def load_config(root: Path) -> GearuConfig:
             if "source_branch" in project_data
             else None
         ),
+        prerelease_style=_string(
+            project_data.get("prerelease_style", "semver"),
+            field="project.prerelease_style",
+        ),
     )
+    if project.prerelease_style not in PRERELEASE_STYLES:
+        raise GearuError(
+            "project.prerelease_style must be one of: " + ", ".join(PRERELEASE_STYLES)
+        )
     if project.github_repo is not None and (
         project.github_repo.count("/") != 1
         or any(character.isspace() for character in project.github_repo)

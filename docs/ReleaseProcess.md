@@ -84,16 +84,37 @@ The same published stable release deploys the versioned documentation source
 to GitHub Pages. Release candidates do not replace the stable documentation.
 The Documentation workflow can also deploy an explicit Git ref manually.
 
-## Release Candidates
+## Pre-releases
 
-Use a numbered release-candidate version:
+Gearu supports numbered alpha and release-candidate pre-releases. By default
+they use SemVer spelling, such as `1.2.3-alpha.1` and `1.2.3-rc.1`; set
+`project.prerelease_style = "pep440"` for `1.2.3a1` and `1.2.3rc1` tags.
+
+Name the version explicitly:
 
 ```sh
-gearu release 1.2.3-rc.1 --push --github-release
+gearu release 1.2.3-alpha.1 --push --github-release
 ```
 
+Or let Gearu select it:
+
+```sh
+gearu plan --bump minor --pre alpha   # 1.2.3 -> 1.3.0-alpha.1
+gearu plan --pre alpha                # 1.3.0-alpha.1 -> 1.3.0-alpha.2
+gearu plan --pre rc                   # 1.3.0-alpha.2 -> 1.3.0-rc.1
+gearu plan --bump final               # 1.3.0-rc.1 -> 1.3.0
+```
+
+`--pre` alone continues the highest pre-release and never moves from `rc` back
+to `alpha`. A plain `--bump major|minor|patch` refuses to skip past an
+unreleased pre-release.
+
 Gearu marks the GitHub Release as a prerelease. Python metadata uses the
-normalized form `1.2.3rc1`.
+normalized form, such as `1.2.3a1`; Cargo and npm manifests use the SemVer form.
+
+npm publishes to the `latest` dist-tag unless told otherwise, so a publication
+workflow should run `npm publish --tag alpha` (or `next`) for pre-releases.
+pip and Cargo do not select pre-releases unless asked.
 
 ## Retry and Recovery
 

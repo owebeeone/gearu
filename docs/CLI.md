@@ -43,16 +43,18 @@ options:
 
 ```text
 usage: gearu plan [-h] [--repo REPO] [--dependency-tag NAME=TAG]
-                  (--bump {major,minor,patch} | version)
+                  ([--bump {major,minor,patch,final}] [--pre {alpha,rc}] | version)
 
 positional arguments:
-  version               explicit release version, e.g. 1.2.3 or v1.2.3
+  version               explicit release version, e.g. 1.2.3, v1.2.3, or 1.2.3-alpha.1
 
 options:
   -h, --help            show this help message and exit
-  --bump {major,minor,patch}
+  --bump {major,minor,patch,final}
                         select the next version from configured versions and release
-                        tags
+                        tags; final releases the highest pre-release
+  --pre {alpha,rc}      select a pre-release: with --bump, start a new pre-release line;
+                        alone, continue the highest pre-release
   --repo REPO           repository or a path inside it (default: current directory)
   --dependency-tag NAME=TAG
                         override one configured dependency tag; repeat as needed
@@ -63,16 +65,18 @@ options:
 ```text
 usage: gearu release [-h] [--repo REPO] [--dependency-tag NAME=TAG] [--push]
                      [--github-release]
-                     (--bump {major,minor,patch} | version)
+                     ([--bump {major,minor,patch,final}] [--pre {alpha,rc}] | version)
 
 positional arguments:
-  version               explicit release version, e.g. 1.2.3 or v1.2.3
+  version               explicit release version, e.g. 1.2.3, v1.2.3, or 1.2.3-alpha.1
 
 options:
   -h, --help            show this help message and exit
-  --bump {major,minor,patch}
+  --bump {major,minor,patch,final}
                         select the next version from configured versions and release
-                        tags
+                        tags; final releases the highest pre-release
+  --pre {alpha,rc}      select a pre-release: with --bump, start a new pre-release line;
+                        alone, continue the highest pre-release
   --repo REPO           repository or a path inside it (default: current directory)
   --dependency-tag NAME=TAG
                         override one configured dependency tag; repeat as needed

@@ -62,14 +62,19 @@ jobs:
           from setuptools_scm import get_version
 
           tag = os.environ["RELEASE_TAG"]
-          if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?", tag) is None:
+          match = re.fullmatch(
+              r"v([0-9]+\.[0-9]+\.[0-9]+)(?:-(alpha|rc)\.([1-9][0-9]*))?", tag
+          )
+          if match is None:
               raise SystemExit(
-                  "release tag must be vMAJOR.MINOR.PATCH or "
-                  f"vMAJOR.MINOR.PATCH-rc.N, got {tag!r}"
+                  "release tag must be vMAJOR.MINOR.PATCH, "
+                  f"vMAJOR.MINOR.PATCH-alpha.N, or vMAJOR.MINOR.PATCH-rc.N, got {tag!r}"
               )
 
           version = get_version()
-          expected = re.sub(r"-rc\.([1-9][0-9]*)$", r"rc\1", tag.removeprefix("v"))
+          core, kind, number = match.groups()
+          python_kind = {"alpha": "a", "rc": "rc"}
+          expected = core if kind is None else f"{core}{python_kind[kind]}{number}"
           if version != expected:
               raise SystemExit(
                   f"release tag {tag!r} resolves to version {version!r}, expected {expected!r}"

@@ -35,25 +35,28 @@ class NpmAdapter(Adapter):
 
     def plan(self, version: ReleaseVersion) -> tuple[FileChange, ...]:
         current = self._version()
-        if current == version.text:
+        if current == version.semver_text:
             return ()
         return (
             FileChange(
-                self.config.manifest, current, version.text, "npm package version"
+                self.config.manifest,
+                current,
+                version.semver_text,
+                "npm package version",
             ),
         )
 
     def apply(self, version: ReleaseVersion) -> set[Path]:
         changed = replace_json_top_level_string(
-            self.root / self.config.manifest, "version", version.text
+            self.root / self.config.manifest, "version", version.semver_text
         )
         return {self.config.manifest} if changed else set()
 
     def validate(self, version: ReleaseVersion) -> None:
         current = self._version()
-        if current != version.text:
+        if current != version.semver_text:
             raise GearuError(
-                f"{self.config.manifest} version is {current!r}, expected {version.text!r}"
+                f"{self.config.manifest} version is {current!r}, expected {version.semver_text!r}"
             )
 
     def managed_files(self) -> set[Path]:

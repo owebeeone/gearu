@@ -378,3 +378,49 @@ def test_bump_uses_version_from_merged_source_branch(tmp_path: Path) -> None:
 
     assert plan.version == "2.1.0"
     assert plan.bump_base == "2.0.0"
+
+
+def test_plan_bump_with_pre_starts_alpha(tmp_path: Path) -> None:
+    repo, _remote = make_project(tmp_path)
+
+    plan = manager(repo).plan(None, bump="minor", pre="alpha")
+
+    assert plan.version == "1.1.0-alpha.1"
+    assert plan.tag == "v1.1.0-alpha.1"
+    assert plan.pre == "alpha"
+    assert [change.target for change in plan.changes] == ["1.1.0a1"]
+
+
+def test_release_alpha_writes_python_version_and_tags_semver(tmp_path: Path) -> None:
+    repo, _remote = make_project(tmp_path)
+
+    outcome = manager(repo).release("1.1.0a1", ReleaseOptions())
+
+    assert outcome.tag == "v1.1.0-alpha.1"
+    assert git(repo, "rev-parse", "v1.1.0-alpha.1^{commit}").returncode == 0
+    assert 'version = "1.1.0a1"' in (repo / "pyproject.toml").read_text()
+
+    plan = manager(repo).plan(None, pre="alpha")
+    assert plan.version == "1.1.0-alpha.2"
+    assert plan.bump_base == "1.1.0-alpha.1"
+
+
+def test_plan_refuses_equivalent_tag_with_other_spelling(tmp_path: Path) -> None:
+    repo, _remote = make_project(tmp_path)
+    git(repo, "tag", "v1.1.0a1")
+
+    with pytest.raises(GearuError, match="v1.1.0a1"):
+        manager(repo).plan("1.1.0-alpha.1")
+
+
+def test_cli_plan_accepts_pre_without_version(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, _remote = make_project(tmp_path)
+
+    result = main(["plan", "--bump", "patch", "--pre", "rc", "--repo", str(repo)])
+
+    assert result == 0
+    output = capsys.readouterr().out
+    assert "Release: 1.0.1-rc.1 (v1.0.1-rc.1)" in output
+    assert "Bump:    patch rc from 1.0.0" in output

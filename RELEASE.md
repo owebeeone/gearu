@@ -61,7 +61,18 @@ Gearu compares configured package versions with valid local and remote release
 tags, then bumps the highest version. It reads remote tags directly and does not
 fetch or create local tags while planning.
 
-For a release candidate, use a numbered version such as `1.2.3-rc.1`.
+Pre-releases use SemVer spelling by default, such as `1.2.3-alpha.1` or
+`1.2.3-rc.1`. Start a pre-release line, continue it, or release it:
+
+```sh
+gearu plan --bump minor --pre alpha   # 1.2.3 -> 1.3.0-alpha.1
+gearu plan --pre alpha                # 1.3.0-alpha.1 -> 1.3.0-alpha.2
+gearu plan --pre rc                   # 1.3.0-alpha.2 -> 1.3.0-rc.1
+gearu plan --bump final               # 1.3.0-rc.1 -> 1.3.0
+```
+
+A plain `--bump major|minor|patch` refuses to skip past an unreleased
+pre-release; use `--bump final` or `--pre` instead.
 
 Override a configured dependency tag only when the release intentionally uses a
 different version:
@@ -115,7 +126,7 @@ package publication and documentation deployment where configured.
 - If local preparation succeeds, rerun the same version with `--push`.
 - If the push succeeds but GitHub Release creation fails, rerun with
   `--push --github-release`.
-- If released contents must change, use a new patch or release-candidate version.
+- If released contents must change, use a new patch or pre-release version.
   Never move or replace the existing tag.
 - If only a publication workflow fails, repair and rerun that workflow for the
   same GitHub Release.
