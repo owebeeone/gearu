@@ -21,7 +21,7 @@ _PLAN_USAGE = (
 )
 _RELEASE_USAGE = (
     "%(prog)s [-h] [--repo REPO] [--dependency-tag NAME=TAG] [--push]\n"
-    "                     [--github-release]\n"
+    "                     [--github-release] [--tag-current]\n"
     f"                     {_SELECTION_USAGE}"
 )
 
@@ -174,6 +174,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_release_arguments(release)
     release.add_argument(
+        "--tag-current",
+        action="store_true",
+        help="check and tag the current commit in place, refusing planned changes or source merges",
+    )
+    release.add_argument(
         "--push",
         action="store_true",
         help="atomically push the exact branch commit and tag",
@@ -234,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
             ReleaseOptions(
                 push=args.push,
                 github_release=args.github_release,
+                tag_current=args.tag_current,
                 dependency_tags=dependency_tags,
             ),
             bump=args.bump,

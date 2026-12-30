@@ -64,7 +64,7 @@ options:
 
 ```text
 usage: gearu release [-h] [--repo REPO] [--dependency-tag NAME=TAG] [--push]
-                     [--github-release]
+                     [--github-release] [--tag-current]
                      ([--bump {major,minor,patch,final}] [--pre {alpha,rc}] | version)
 
 positional arguments:
@@ -80,6 +80,8 @@ options:
   --repo REPO           repository or a path inside it (default: current directory)
   --dependency-tag NAME=TAG
                         override one configured dependency tag; repeat as needed
+  --tag-current         check and tag the current commit in place, refusing planned
+                        changes or source merges
   --push                atomically push the exact branch commit and tag
   --github-release      create the GitHub Release after pushing the tag (requires
                         --push)

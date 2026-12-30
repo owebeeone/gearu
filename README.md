@@ -32,6 +32,12 @@ gearu release 0.1.0 --push
 gearu release 0.1.0 --push --github-release
 ```
 
+For a release that needs no file changes or source merge, use
+`gearu release 0.1.0 --tag-current`. Gearu runs the configured checks and
+exact checks in the current checkout, then tags the verified commit.
+A failed check leaves any edits available for inspection. Review or stash
+them before retrying. Use the same flag on retries to stay in place.
+
 ## Boundaries
 
 Gearu is responsible for:

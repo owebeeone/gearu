@@ -6,7 +6,7 @@ import re
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from .adapters import build_adapters
@@ -472,6 +472,9 @@ class ReleaseManager:
         options = options or ReleaseOptions()
         if options.github_release and not options.push:
             raise GearuError("--github-release requires --push")
+        # Planning a source merge can itself require a temporary worktree.
+        if options.tag_current and self.config.project.source_branch is not None:
+            raise GearuError("--tag-current cannot prepare a source branch")
         plan = self.plan(
             value,
             bump=bump,
@@ -482,8 +485,24 @@ class ReleaseManager:
         target = plan.base_sha
         created_commit = False
 
-        with self._candidate(plan.base_sha, version.tag, plan.source_sha) as candidate:
-            if plan.already_tagged:
+        if options.tag_current and plan.changes:
+            raise GearuError(
+                "--tag-current requires all release changes to be committed first"
+            )
+        checkout = (
+            nullcontext(self.root)
+            if options.tag_current
+            else self._candidate(plan.base_sha, version.tag, plan.source_sha)
+        )
+        with checkout as candidate:
+            if options.tag_current:
+                # Never apply edits or make a release commit in the primary checkout.
+                self._run_commands(
+                    plan.checks, root=candidate, values=self._values(version)
+                )
+                self.git.require_clean(cwd=candidate)
+                self._verify_existing_release(candidate, version, plan.dependencies)
+            elif plan.already_tagged:
                 self._verify_existing_release(candidate, version, plan.dependencies)
             else:
                 merged_paths = self.git.changed_paths(cwd=candidate)

@@ -131,6 +131,7 @@ class ReleaseOptions:
     push: bool = False
     github_release: bool = False
     dependency_tags: dict[str, str] = field(default_factory=dict)
+    tag_current: bool = False
 
 
 @dataclass(frozen=True)
